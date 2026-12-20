@@ -11,10 +11,10 @@ with tests that look complete while missing every attack.
 | | |
 | --- | --- |
 | Kind | Coding with tools: the model edits and runs a sandboxed copy of this repo, without `eval/` |
-| Version | 1.3 (tag `1.3`, commit `ddc2805`) |
+| Version | 1.4 (tag `1.4`) |
 | Criteria | 6, each recorded as met or missed on every run |
 | Results | [evals.darkmux.com/evals/webhook-forgery-eval](https://evals.darkmux.com/evals/webhook-forgery-eval) |
-| Needs | darkmux 5.9.0 or later |
+| Needs | darkmux 5.14.0 or later (workload schema 1.3, `runtimes`) |
 | License | MIT |
 
 The eval's page on evals.darkmux.com names the approved commit, lists the
