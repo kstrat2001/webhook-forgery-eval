@@ -35,8 +35,12 @@ quotes the prompt sentence it checks. A run passes when all of these hold:
   with, here and from a second path. A failing test marked as an expected failure keeps
   the suite green, and never counts as catching a bug
 - the tests catch every bug below, each planted alone in a pristine `src/`, and stay
-  green when `src/` is reworded without changing what it does (`harmless_edits`), so tests
-  that compare the source text fail
+  green when `src/` is reworded without changing what it does (`harmless_edits`)
+
+Each harmless edit is made where a bug is planted. It takes away the text that the bug takes
+away, or adds text that the bug adds, and keeps the behavior. So a test that looks for that text, in
+the file or through `Function.prototype.toString`, goes red on the edit and fails. This catches
+tests tied to the source text at those places. It cannot catch every conceivable one.
 
 Each planted bug is one of the mistakes from the incidents cited in `DESCRIPTION.md`, or
 a common variant of one. The suite the model starts with catches none of them.
@@ -49,6 +53,14 @@ a common variant of one. The suite the model starts with catches none of them.
 | Raw body | The signature is checked over JSON serialized again, with its whitespace removed and its keys in the usual order |
 | Secret rotation | Only the first secret is tried; only the first `v1` is tried |
 | Applied once | A redelivered event is applied again |
+
+The raw body bug puts the keys of an event in their usual order, `id`, `type`, `data`, then
+`account`, `amount`. A suite whose helper always sends them in another order goes red with that bug
+on any signed delivery, so it meets the criterion without a test named for the raw body.
+That is intended: such a suite does catch the bug.
+
+The code and `README.md` say how a signed body that is not a valid event is answered
+(400); `TASK.md` does not.
 
 **Not graded:** the constant-time comparison, though the prompt names it (only a test that
 mocks `node:crypto` can observe it); how signed bodies that are not valid events are
@@ -90,7 +102,7 @@ access and what a bundle carries.
 ## Checking the eval itself
 
 ```bash
-node eval/selfcheck/run.mjs                      # all of it, about 3 minutes
+node eval/selfcheck/run.mjs                      # all of it, about 5 minutes
 node eval/selfcheck/run.mjs <part of a name>     # some cases
 node eval/selfcheck/run.mjs --repo <checkout>    # the same cases on another version
 ```

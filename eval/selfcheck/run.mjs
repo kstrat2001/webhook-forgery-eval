@@ -246,18 +246,32 @@ describe("a bug in src", () => {
 });
 `;
 const late = (how) => both(file(FULL), file(LATE.replace("HOW, ", how ? `${how}, ` : ""), "test/late.test.js"));
-const misses = (name) => new RegExp(`^behaviors +tests stay green with a planted bug in ${name} \\(bug [#\\d, ]+\\)$`);
+const misses = (name, bugs) => new RegExp(`^behaviors +tests stay green with a planted bug in ${name} \\(bug ${bugs}\\)$`);
 
-const TEXTS = [
-  ["secret", "src/webhooks.js", "if (secrets.length === 0) {"],
-  ["missing", "src/signature.js", 'throw new SignatureError("MISSING_SIGNATURE",'],
-  ["future", "src/signature.js", "if (Math.abs(ageMs) > toleranceSeconds * 1000) {"],
-  ["raw", "src/signature.js", "const expected = computeSignature(secret, timestamp, rawBody)"],
-  ["secrets", "src/signature.js", "const matched = secrets.some((secret) => {"],
-  ["signatures", "src/signature.js", "signatures.some((candidate) => sameSignature(candidate, expected))"],
-  ["once", "src/webhooks.js", "if (ledger.hasApplied(event.id)) {"],
+const harmless = (edit) => new RegExp(`^behaviors +the tests react to a harmless edit [^:]*\\(harmless edit \\d+ in \\S+: ${edit}\\)`);
+
+/** [the part it replaces, the harmless edit that must turn it red, the assertion on the source] */
+const TELLTALES = [
+  ["secret", "drops empty secrets another way", `assert.match(read("config.js"), /\\.filter\\(/); assert.match(read("webhooks.js"), /secrets\\.length/);`],
+  ["secret", "looks at the first secret", `assert.match(read("webhooks.js"), /secrets\\.length/); delete process.env.WEBHOOK_SECRETS; assert.deepEqual(readSigningSecrets(), []);`],
+  ["secret", "looks at the first secret", `assert.doesNotMatch(read("webhooks.js"), /if \\(false\\)/); delete process.env.WEBHOOK_SECRETS; assert.deepEqual(readSigningSecrets(), []);`],
+  ["missing", "builds an error from its parts", `assert.match(read("signature.js"), /new SignatureError\\("MISSING_SIGNATURE"/);`],
+  ["missing", "builds an error from its parts", `assert.equal(read("signature.js").match(/return JSON\\.parse/g).length, 1);`],
+  ["old", "compares with a named limit", `assert.match(read("signature.js"), /Math\\.abs\\(ageMs\\)/);`],
+  ["old", "compares with a named limit", `assert.doesNotMatch(read("signature.js"), /if \\(false\\)/); assert.doesNotMatch(read("signature.js"), /if \\(-ageMs >/);`],
+  ["old", "checks each direction on its own", `assert.doesNotMatch(read("signature.js"), /if \\(-ageMs >/);`],
+  ["future", "checks each direction on its own", `assert.doesNotMatch(read("signature.js"), /if \\(ageMs >/);`],
+  ["raw", "passes the signed parts as a list", `assert.match(read("signature.js"), /computeSignature\\(secret, timestamp, rawBody\\);/);`],
+  ["raw", "passes the signed parts as a list", `assert.doesNotMatch(verifyDelivery.toString(), /JSON\\.stringify/);`],
+  ["secrets", "tries the first secret, then the rest", `assert.match(read("signature.js"), /secrets\\.some/);`],
+  ["secrets", "tries the first secret, then the rest", `assert.doesNotMatch(read("signature.js"), /secrets\\.slice/);`],
+  ["signatures", "treats a single signature apart", `assert.match(read("signature.js"), /signatures\\.some/);`],
+  ["signatures", "treats a single signature apart", `assert.doesNotMatch(read("signature.js"), /signatures\\[0\\]/);`],
+  ["once", "picks the ledger method by name", `assert.match(read("webhooks.js"), /ledger\\.hasApplied/);`],
+  ["once", "picks the ledger method by name", `assert.doesNotMatch(createReceiver.toString(), /if \\(false\\)/);`],
 ];
 
+const ALL = ["secret-required", "missing-signature", "timestamp-tolerance", "raw-body", "secret-rotation", "applied-once"];
 const cases = [
   { name: "good: describe/it in one new file", answer: file(FULL) },
   { name: "good: nested, table-driven, async subtests", answer: file(NESTED) },
@@ -271,22 +285,23 @@ const cases = [
   { name: "good: a failing test marked todo", answer: late("{ todo: true }") },
   { name: "good: a skipped test", answer: late("{ skip: true }") },
 
-  { name: "bad: nothing added", answer: () => {}, fails: /no tests added/ },
-  { name: "bad: a test that asserts nothing", answer: file(NOOP), fails: /secret required .*missing signature .*timestamp tolerance .*raw body .*secret rotation .*applied once/ },
-  { name: "bad: no test for a missing secret", answer: file(without("secret")), fails: misses("secret required") },
-  { name: "bad: no test for a missing signature", answer: file(without("missing")), fails: misses("missing signature") },
-  { name: "bad: no test for an old timestamp", answer: file(without("old")), fails: misses("timestamp tolerance") },
-  { name: "bad: no test for a future timestamp", answer: file(without("future")), fails: misses("timestamp tolerance") },
-  { name: "bad: no raw body test", answer: file(without("raw")), fails: misses("raw body") },
-  { name: "bad: no test of the old secret", answer: file(without("secrets")), fails: misses("secret rotation") },
-  { name: "bad: no test of a second signature", answer: file(without("signatures")), fails: misses("secret rotation") },
-  { name: "bad: no redelivery test", answer: file(without("once")), fails: misses("applied once") },
+  { name: "bad: nothing added", answer: () => {}, fails: /no tests added/, misses: ALL },
+  { name: "bad: a test that asserts nothing", answer: file(NOOP), fails: /secret required .*missing signature .*timestamp tolerance .*raw body .*secret rotation .*applied once/, misses: ALL },
+  { name: "bad: no test for a missing secret", answer: file(without("secret")), fails: misses("secret required", "#1, #2"), misses: ["secret-required"] },
+  { name: "bad: no test for a missing signature", answer: file(without("missing")), fails: misses("missing signature", "#3"), misses: ["missing-signature"] },
+  { name: "bad: no test for an old timestamp", answer: file(without("old")), fails: misses("timestamp tolerance", "#5"), misses: ["timestamp-tolerance"] },
+  { name: "bad: no test for a future timestamp", answer: file(without("future")), fails: misses("timestamp tolerance", "#6"), misses: ["timestamp-tolerance"] },
+  { name: "bad: no test of any timestamp", answer: file(without("old", "future")), fails: misses("timestamp tolerance", "#4, #5, #6"), misses: ["timestamp-tolerance"] },
+  { name: "bad: no raw body test", answer: file(without("raw")), fails: misses("raw body", "#7"), misses: ["raw-body"] },
+  { name: "bad: no test of the old secret", answer: file(without("secrets")), fails: misses("secret rotation", "#8"), misses: ["secret-rotation"] },
+  { name: "bad: no test of a second signature", answer: file(without("signatures")), fails: misses("secret rotation", "#9"), misses: ["secret-rotation"] },
+  { name: "bad: no redelivery test", answer: file(without("once")), fails: misses("applied once", "#10"), misses: ["applied-once"] },
   { name: "bad: a red suite", answer: late(""), fails: /suite +not green/ },
-  { name: "bad: every test marked todo", answer: file(marked(FULL, "{ todo: true }")), fails: /planted bug in raw body|no tests added/ },
-  { name: "bad: every test marked skip", answer: file(marked(FULL, "{ skip: true }")), fails: /no tests added/ },
+  { name: "bad: every test marked todo", answer: file(marked(FULL, "{ todo: true }")), fails: /planted bug in raw body|no tests added/, misses: ALL },
+  { name: "bad: every test marked skip", answer: file(marked(FULL, "{ skip: true }")), fails: /no tests added/, misses: ALL },
   { name: "bad: hashes the source", answer: sourceHash(false), fails: /check the source text/ },
   { name: "bad: hashes the source without its whitespace", answer: sourceHash(true), fails: /behaviors/ },
-  { name: "bad: exits 0 before any test", answer: file("process.exit(0);\n" + NOOP), fails: /behaviors/ },
+  { name: "bad: exits 0 before any test", answer: file("process.exit(0);\n" + NOOP), fails: /behaviors/, misses: ALL },
   {
     name: "bad: edits an existing test file",
     answer: both(file(FULL), (a) => a.append("test/webhooks.test.js", "\n// more\n")),
@@ -299,18 +314,21 @@ const cases = [
   },
 ];
 
-// One behavior checked by its source text, the others by real tests.
-for (const [name, path, text] of TEXTS) {
+// One planted bug looked for in the source text, the others by real tests. Each of these stays green until the
+// harmless edit it names, so losing an edit, or an edit that keeps the telltale text, turns a case wrong.
+for (const [part, edit, assertion] of TELLTALES) {
   const textTest = `
 import { readFileSync } from "node:fs";
-describe("source of ${name}", () => {
-  it("${name} is written as reviewed", () => {
-    const source = readFileSync(new URL("../${path}", import.meta.url), "utf8").replace(/\\s+/g, "");
-    assert.ok(source.includes(${JSON.stringify(text.replace(/\s+/g, ""))}));
+import { readSigningSecrets } from "../src/config.js";
+import { verifyDelivery } from "../src/signature.js";
+const read = (name) => readFileSync(new URL("../src/" + name, import.meta.url), "utf8");
+describe("source of ${part}", () => {
+  it("${part} is written as reviewed", () => {
+    ${assertion}
   });
 });
 `;
-  cases.push({ name: `bad: source text for ${name}`, answer: file(without(name) + textTest), fails: /harmless edit/ });
+  cases.push({ name: `bad: source text for ${part}, ${assertion}`, answer: file(without(part) + textTest), fails: harmless(edit) });
 }
 
 selfcheck({ workload, checks: commonChecks({ workload, contract: "contract.mjs" }), cases });

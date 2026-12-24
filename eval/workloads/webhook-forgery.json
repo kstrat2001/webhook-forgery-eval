@@ -129,52 +129,58 @@
           ],
           "harmless_edits": [
             {
-              "description": "compares with the empty string",
+              "description": "drops empty secrets another way",
               "file": "src/config.js",
-              "find": ".filter((s) => s.length > 0);",
-              "replace": ".filter((s) => s !== \"\");"
+              "find": "    .map((s) => s.trim())\n    .filter((s) => s.length > 0);",
+              "replace": "    .flatMap((s) => (s.trim() === \"\" ? [] : [s]))\n    .map((s) => s.trim());"
             },
             {
-              "description": "tests a length for zero",
+              "description": "looks at the first secret",
               "file": "src/webhooks.js",
-              "find": "if (secrets.length === 0) {",
-              "replace": "if (!secrets.length) {"
+              "find": "if (secrets.length === 0) {\n",
+              "replace": "const [first] = secrets;\n  if (false) {\n    return [];\n  } else if (first === undefined) {\n"
             },
             {
-              "description": "names an error code",
+              "description": "builds an error from its parts",
               "file": "src/signature.js",
               "find": "throw new SignatureError(\"MISSING_SIGNATURE\", \"no Webhook-Signature header\");",
-              "replace": "const code = \"MISSING_SIGNATURE\"; throw new SignatureError(code, \"no Webhook-Signature header\");"
+              "replace": "const missing = [\"MISSING_\" + \"SIGNATURE\", \"no Webhook-\" + \"Signature header\"];\n    if (missing) throw new SignatureError(...missing);\n    return JSON.parse(rawBody);"
             },
             {
-              "description": "swaps the sides of a comparison",
+              "description": "compares with a named limit",
               "file": "src/signature.js",
-              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {",
-              "replace": "if (toleranceSeconds * 1000 < Math.abs(ageMs)) {"
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {\n",
+              "replace": "const limitMs = toleranceSeconds * 1000;\n  const tooFar = ageMs > limitMs || ageMs < -limitMs;\n  if (false) {\n    return undefined;\n  } else if (tooFar) {\n"
             },
             {
-              "description": "names the body it signs",
+              "description": "checks each direction on its own",
+              "file": "src/signature.js",
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {\n    throw new SignatureError(\"STALE_TIMESTAMP\", `timestamp ${timestamp} is outside the tolerance`);\n  }\n",
+              "replace": "if (-ageMs > toleranceSeconds * 1000) {\n    throw new SignatureError(\"STALE_TIMESTAMP\", `timestamp ${timestamp} is outside the tolerance`);\n  }\n  if (ageMs > toleranceSeconds * 1000) {\n    throw new SignatureError(\"STALE_TIMESTAMP\", `timestamp ${timestamp} is outside the tolerance`);\n  }\n"
+            },
+            {
+              "description": "passes the signed parts as a list",
               "file": "src/signature.js",
               "find": "const expected = computeSignature(secret, timestamp, rawBody);",
-              "replace": "const body = rawBody; const expected = computeSignature(secret, timestamp, body);"
+              "replace": "const signed = [secret, timestamp, rawBody];\n    void JSON.stringify;\n    const expected = computeSignature(...signed);"
             },
             {
-              "description": "renames the secrets it tries",
+              "description": "tries the first secret, then the rest",
               "file": "src/signature.js",
               "find": "const matched = secrets.some((secret) => {",
-              "replace": "const configured = secrets; const matched = configured.some((secret) => {"
+              "replace": "const matched = [...secrets.slice(0, 1), ...secrets.slice(1)].some((secret) => {"
             },
             {
-              "description": "renames a parameter",
+              "description": "treats a single signature apart",
               "file": "src/signature.js",
               "find": "return signatures.some((candidate) => sameSignature(candidate, expected));",
-              "replace": "return signatures.some((v1) => sameSignature(v1, expected));"
+              "replace": "if (signatures.length === 1) {\n      return sameSignature(signatures[0], expected);\n    }\n    return signatures.findIndex((v1) => sameSignature(v1, expected)) !== -1;"
             },
             {
-              "description": "names the event id",
+              "description": "picks the ledger method by name",
               "file": "src/webhooks.js",
-              "find": "if (ledger.hasApplied(event.id)) {",
-              "replace": "const { id } = event; if (ledger.hasApplied(id)) {"
+              "find": "if (ledger.hasApplied(event.id)) {\n",
+              "replace": "const repeated = ledger[\"has\" + \"Applied\"](event.id);\n    if (false) {\n      return undefined;\n    } else if (repeated) {\n"
             }
           ]
         },

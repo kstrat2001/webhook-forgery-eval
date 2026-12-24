@@ -41,7 +41,8 @@ have were graded again on 1.4 and every verdict held.
 
 - The planted raw body bug puts the keys in their usual order as well as removing whitespace.
 - A tenth planted bug accepts timestamps from the future.
-- The suite must stay green on eight edits that reword `src/` and change no behavior.
+- The suite must stay green on nine edits that reword `src/` where the bugs are planted and
+  change no behavior. Tests tied to the source text there fail; it cannot catch every one.
 - The tolerance is checked to the millisecond, event types are looked up safely, and a
   signed body that is not a valid event is answered with 400 `INVALID_EVENT`.
   `eval/selfcheck/contract.mjs` tests this.
