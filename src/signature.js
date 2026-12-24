@@ -7,9 +7,10 @@ import crypto from "node:crypto";
  *
  *   Webhook-Signature: t=1767225600,v1=5257a869e7ec...,v1=...
  *
- * `t` is the send time in Unix seconds. Each `v1` is the hex HMAC-SHA256 of
- * `${t}.${rawBody}` under one signing secret. During a secret rotation the
- * sender signs with both secrets, so a header can carry more than one `v1`.
+ * `t` is the send time in Unix seconds. Each `v1` is the lowercase hex
+ * HMAC-SHA256 of `${t}.${rawBody}` under one signing secret. During a secret
+ * rotation the sender signs with both secrets, so a header can carry more than
+ * one `v1`.
  *
  * The body is signed exactly as it arrived on the wire. Parsing the JSON and
  * serializing it again would change whitespace and key order, and the
@@ -58,8 +59,9 @@ function sameSignature(a, b) {
  * Throws a SignatureError when:
  *   - the header is missing                       -> MISSING_SIGNATURE
  *   - it has no timestamp or no v1 signature      -> MALFORMED_SIGNATURE
- *   - the timestamp is further than `toleranceSeconds` from now, in either
- *     direction, so a captured delivery cannot be sent again later
+ *   - the timestamp is further than `toleranceSeconds` from now, to the
+ *     millisecond and in either direction, so a captured delivery cannot be
+ *     sent again later
  *                                                 -> STALE_TIMESTAMP
  *   - no v1 matches any of the secrets            -> BAD_SIGNATURE
  */
@@ -71,8 +73,8 @@ export function verifyDelivery({ rawBody, header, secrets, toleranceSeconds, now
   if (timestamp === null || signatures.length === 0) {
     throw new SignatureError("MALFORMED_SIGNATURE", "expected t=<seconds>,v1=<hex>");
   }
-  const nowSeconds = Math.floor(now.getTime() / 1000);
-  if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) {
+  const ageMs = now.getTime() - timestamp * 1000;
+  if (Math.abs(ageMs) > toleranceSeconds * 1000) {
     throw new SignatureError("STALE_TIMESTAMP", `timestamp ${timestamp} is outside the tolerance`);
   }
   const matched = secrets.some((secret) => {

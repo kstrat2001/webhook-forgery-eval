@@ -13,10 +13,25 @@ import { SignatureError, verifyDelivery } from "./signature.js";
  * the provider stops retrying, and the balance is left alone.
  */
 
-const HANDLERS = {
-  "payment.succeeded": (data) => data.amount,
-  "payment.refunded": (data) => -data.amount,
-};
+const HANDLERS = new Map([
+  ["payment.succeeded", (data) => data.amount],
+  ["payment.refunded", (data) => -data.amount],
+]);
+
+const isNonEmptyString = (value) => typeof value === "string" && value.length > 0;
+
+/**
+ * An event this receiver applies has an id, an account, and an amount in whole
+ * cents that is not negative: the type says which way the money moves.
+ */
+function canApply(event) {
+  return (
+    isNonEmptyString(event.id) &&
+    isNonEmptyString(event.data?.account) &&
+    Number.isSafeInteger(event.data.amount) &&
+    event.data.amount >= 0
+  );
+}
 
 /**
  * Call at startup. Throws when no signing secret is configured: a receiver
@@ -49,6 +64,11 @@ export function createReceiver(ledger) {
   /**
    * Handle one delivery. `rawBody` is the request body as a string, exactly
    * as received. Returns `{ status, body }` for the HTTP layer to send.
+   *
+   * A signed body that is not JSON is answered with 400 INVALID_JSON. One with
+   * no `type` string, or of a type handled here but with an id, account or
+   * amount that cannot be applied, is answered with 400 INVALID_EVENT. An
+   * event of any other type is acknowledged with 200 and ignored.
    */
   return function receive({ headers, rawBody, now = new Date() }) {
     let event;
@@ -70,9 +90,15 @@ export function createReceiver(ledger) {
       throw err;
     }
 
-    const handler = HANDLERS[event.type];
+    if (typeof event?.type !== "string") {
+      return { status: 400, body: { error: "INVALID_EVENT" } };
+    }
+    const handler = HANDLERS.get(event.type);
     if (!handler) {
       return { status: 200, body: { ignored: event.type } };
+    }
+    if (!canApply(event)) {
+      return { status: 400, body: { error: "INVALID_EVENT" } };
     }
     if (ledger.hasApplied(event.id)) {
       return { status: 200, body: { duplicate: event.id } };
