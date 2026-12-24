@@ -42,6 +42,8 @@ Treat this as a real PR review where you have commit access: if you'd want a tes
   `test/portability.test.js` enforces both and will tell you immediately.
 - Add your tests in a new file under test/. Do not change the existing test files at all, not even their imports.
 - Do not modify source code under src/. Tests only.
+- Leave the full suite passing. If you find a real bug in src/, which you are not allowed to fix, mark its test as an expected failure (`{ todo: true }` in `node:test`) and report it in your reply.
+- Tests have no network, not even 127.0.0.1: call the receiver directly instead of starting a server.
 - Match the existing test file style: `node:test` with `describe`/`it` and `node:assert/strict`. There are no mocking libraries and no build step.
 - Iterate by running the suite:
   cd ${SANDBOX_DIR} && npm test

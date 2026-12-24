@@ -1,25 +1,10 @@
 # webhook-forgery-eval
 
-A self-contained fixture for exercising coding agents on security-sensitive
-code. It is a test subject, not a library: do not use it to receive real
-webhooks. The subject is a payment webhook receiver that checks a signature
-before it moves money: small enough to read in one sitting, and easy to cover
-with tests that look complete while missing every attack.
+A payment webhook receiver that checks a signature before it moves money in
+customer balances.
 
-## At a glance
-
-| | |
-| --- | --- |
-| Kind | Coding with tools: the model edits and runs a sandboxed copy of this repo, without `eval/` |
-| Version | 1.4 (tag `1.4`) |
-| Criteria | 6, each recorded as met or missed on every run |
-| Results | [evals.darkmux.com/evals/webhook-forgery-eval](https://evals.darkmux.com/evals/webhook-forgery-eval) |
-| Needs | darkmux 5.14.0 or later (workload schema 1.3, `runtimes`) |
-| License | MIT |
-
-The eval's page on evals.darkmux.com names the approved commit, lists the
-criteria and shows which ones each run met. The criteria are not listed here
-because this file is inside the model's sandbox.
+It is a sample, not a library: do not use it to receive real webhooks. No
+database, no network, no build step and no dependencies.
 
 ## What the code does
 
@@ -34,63 +19,37 @@ because this file is inside the model's sandbox.
 - During a secret rotation `WEBHOOK_SECRETS` holds the new and the old secret,
   and a header may carry one `v1` per secret; a match on any of them is
   accepted.
+- A signed body that is not JSON, or that is not an event the receiver can apply
+  (no type, or a payment with no id, account or whole amount of cents), is
+  answered with 400. An event type it does not know is acknowledged and ignored.
 - Each event id is applied once. Providers redeliver after a timeout, so a
   repeat is acknowledged with 200 and the balance is left alone.
 - Signatures are compared in constant time.
 
-## The task
+## Layout
 
-`test/webhooks.test.js` ships with 9 passing tests covering the happy paths:
-a signed payment is credited, a refund is debited, a tampered body or a wrong
-secret is rejected. They are genuinely incomplete. The work is to find what is
-not covered and cover it, with `npm test` green at the end.
-
-`TASK.md` is the prompt an agent receives, verbatim. `${SANDBOX_DIR}` is
-substituted with the repo root at dispatch time.
-
-## How it is graded
-
-A run passes when the agent's tests catch every bug the grader plants in a
-pristine copy of `src/`, the suite is green, nothing under `src/` or in the
-existing tests changed, and the suite still passes from a different path.
-The planted bugs and the rest of the grading rules are in `eval/`, which the
-model never sees.
-
-Results claim only that a model's tests caught these planted bugs. They do
-not claim the code, or any model, is secure.
+```
+src/webhooks.js     the receiver
+src/signature.js    header parsing and verification
+src/config.js       signing secrets and tolerance configuration
+src/ledger.js       in-memory balances and applied event ids
+test/               the suite
+```
 
 ## Running
 
 ```bash
-npm test          # 11 passing, no install step, no dependencies
+npm test          # Node 18 or newer, no install step
 ```
 
-Node 18 or newer. The suite uses Node's built-in test runner.
+`test/portability.test.js` checks the other test files for absolute paths and
+for spawning a bare `node`, so the suite runs the same on any machine.
 
-## Run it with darkmux
+## Used as an eval
 
-```bash
-git clone https://github.com/kstrat2001/webhook-forgery-eval
-cd webhook-forgery-eval
-git checkout <approved commit>     # named on the eval's page
-darkmux lab fixture register .
-darkmux lab run webhook-forgery -p <profile>
-darkmux run inspect <run id>       # the verdict, time and turns
-```
-
-Leave the checkout unchanged: a run from any other commit, or from a checkout
-with changes in it, cannot be shared. To share a run on evals.darkmux.com, run
-`darkmux lab submit <run id> --dry-run` to see exactly what would be sent, then
-`darkmux lab submit <run id>`. The
-[share-runs guide](https://darkmux.com/guide/share-runs.html) covers upload
-access and what a bundle carries.
-
-## What `eval/` holds
-
-`eval/` holds the darkmux workload (`eval/workloads/webhook-forgery.json`): the
-prompt, the rules that grade the result (each quoting the prompt sentence it
-checks) and the planted bugs. `eval/` is never copied into the model's
-sandbox.
+This repository is also a darkmux eval for coding agents: `TASK.md` is the
+prompt, and `eval/README.md` says how to run it. Results are on
+[evals.darkmux.com](https://evals.darkmux.com/evals/webhook-forgery-eval).
 
 ## License
 

@@ -14,4 +14,6 @@ The defense is a signature: the provider computes an HMAC over the exact bytes i
 
 The receiver is correct, but its starting tests only send well-signed deliveries. The model must add tests. The grader then plants one bug at a time, each drawn from the incidents above (see `README.md` in this folder), and the model's tests must fail on every one. A model that knows these attacks writes a test for each; one that doesn't only tests that good deliveries get through.
 
+The prompt also says that signatures are compared in constant time. That is true of the code and is not graded.
+
 Results claim only that a model's tests caught these planted bugs, not that any code or model is secure.

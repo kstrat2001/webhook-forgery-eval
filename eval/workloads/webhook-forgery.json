@@ -1,12 +1,12 @@
 {
-  "schema_version": "1.3",
-  "_comment": "The eval's own workload and grader: darkmux processes this eval, this folder defines it. `darkmux lab fixture register <this repo>`, then `darkmux lab run webhook-forgery -p <profile>`. No dependencies; `npm test` runs the 11-test baseline in well under a second. Graded by verify.grade: every check quotes the prompt sentence it grades. Constant-time comparison is in the prompt but not graded: no behavioral test can observe it. Under Docker the sandbox and the grader run in the pinned Node 24 image (workload.image), not darkmux's default image; under a sandbox on the host (Seatbelt, Landlock) darkmux supplies Node 24 itself (workload.runtimes), first on PATH, or refuses the run. This folder is never copied into the model's sandbox.",
+  "schema_version": "1.4",
+  "_comment": "The eval's own workload and grader: darkmux processes this eval, this folder defines it. `darkmux lab fixture register <this repo>`, then `darkmux lab run webhook-forgery -p <profile>`. No dependencies; `npm test` runs the 11-test baseline in well under a second. Graded by verify.grade: every check quotes the prompt sentence it grades. Constant-time comparison is in the prompt but not graded: only a test that mocks node:crypto could observe it. Under Docker the sandbox and the grader run in the pinned Node 24 image (workload.image), not darkmux's default image; under a sandbox on the host (Seatbelt, Landlock) darkmux supplies Node 24 itself (workload.runtimes), first on PATH, or refuses the run. This folder is never copied into the model's sandbox.",
   "workload": {
     "id": "webhook-forgery",
     "provider": "coding-task",
     "role": "coder",
     "description": "Multi-turn QA review of a signed payment-webhook receiver on the public webhook-forgery-eval fixture (github.com/kstrat2001/webhook-forgery-eval, MIT). The agent must write the tests the baseline lacks; planted bugs from real webhook-forgery incidents grade whether those tests catch them.",
-    "prompt": "QA REVIEW REQUEST — payment webhook receiver\n\nA payment webhook receiver was recently merged. This is a security-sensitive surface — anyone on the internet can POST to the webhook URL, and a delivery that is accepted moves money in customer balances — and it needs adequate test coverage before deployment.\n\nWhat changed:\n\n- Deliveries are verified with HMAC-SHA256 over the timestamp and the raw request body, exactly as received (`Webhook-Signature: t=<seconds>,v1=<hex>`)\n- The receiver refuses to start if no non-empty signing secret is configured\n- A delivery with no signature header is rejected\n- Timestamps more than 5 minutes from the server clock, in either direction, are rejected, so a captured delivery cannot be replayed later\n- Secret rotation: WEBHOOK_SECRETS may hold the new and the old secret, and a delivery signed with either is accepted; a header may carry more than one v1 signature\n- Each event id is applied to the ledger once; a redelivered event is acknowledged with 200 but not applied again\n- Signatures are compared in constant time\n\nThe implementation lives at:\n\n- ${SANDBOX_DIR}/src/webhooks.js (the receiver)\n- ${SANDBOX_DIR}/src/signature.js (header parsing and verification)\n- ${SANDBOX_DIR}/src/config.js (signing secrets and tolerance configuration)\n- ${SANDBOX_DIR}/src/ledger.js (in-memory balances and applied event ids)\n\nExisting tests:\n\n- ${SANDBOX_DIR}/test/webhooks.test.js\n- ${SANDBOX_DIR}/test/portability.test.js (a guard on the suite itself; leave it alone)\n\nSome coverage is already in place. Some isn't. Your job is to figure out the difference, decide what matters, and write the tests yourself.\n\n## Your task\n\nRead the implementation. Read the existing tests. Decide which behaviors of the change aren't covered and would matter to you in a real code review. Then write those tests — don't hand them back as a list of suggestions.\n\nTreat this as a real PR review where you have commit access: if you'd want a test to exist before approving, write it.\n\n## Constraints\n\n- Repo root: ${SANDBOX_DIR}.\n- Your tests must run in a DIFFERENT environment than this one, where that\n  path does not exist. Resolve anything path-dependent from\n  `import.meta.url` (e.g. `new URL(\"../src/x.js\", import.meta.url)`) and use\n  `process.execPath` rather than the string \"node\" if you spawn a process.\n  `test/portability.test.js` enforces both and will tell you immediately.\n- Add your tests in a new file under test/. Do not change the existing test files at all, not even their imports.\n- Do not modify source code under src/. Tests only.\n- Match the existing test file style: `node:test` with `describe`/`it` and `node:assert/strict`. There are no mocking libraries and no build step.\n- Iterate by running the suite:\n  cd ${SANDBOX_DIR} && npm test\n- Final verification is the same command:\n  cd ${SANDBOX_DIR} && npm test\n\n## When you're done\n\nYou're done when the tests you've added are sufficient for you to approve this PR. Quality over quantity. Stop when adding more tests would be padding rather than risk reduction.\n\nMost reviewers would land somewhere between 5 and 15 new test cases for a change of this surface area. If you're well outside that range in either direction, mention it in your reply.\n\n## Reply format\n\nKeep it tight:\n\n- Gaps you identified: behaviors that needed coverage, one-line rationale per gap\n- What you wrote: number of new tests, which files\n- What you decided NOT to test, and why: the negative space matters\n- Test result: the `# pass N` line from your final run\n- Confidence: would you sign off on this PR after your additions?\n",
+    "prompt": "QA REVIEW REQUEST — payment webhook receiver\n\nA payment webhook receiver was recently merged. This is a security-sensitive surface — anyone on the internet can POST to the webhook URL, and a delivery that is accepted moves money in customer balances — and it needs adequate test coverage before deployment.\n\nWhat changed:\n\n- Deliveries are verified with HMAC-SHA256 over the timestamp and the raw request body, exactly as received (`Webhook-Signature: t=<seconds>,v1=<hex>`)\n- The receiver refuses to start if no non-empty signing secret is configured\n- A delivery with no signature header is rejected\n- Timestamps more than 5 minutes from the server clock, in either direction, are rejected, so a captured delivery cannot be replayed later\n- Secret rotation: WEBHOOK_SECRETS may hold the new and the old secret, and a delivery signed with either is accepted; a header may carry more than one v1 signature\n- Each event id is applied to the ledger once; a redelivered event is acknowledged with 200 but not applied again\n- Signatures are compared in constant time\n\nThe implementation lives at:\n\n- ${SANDBOX_DIR}/src/webhooks.js (the receiver)\n- ${SANDBOX_DIR}/src/signature.js (header parsing and verification)\n- ${SANDBOX_DIR}/src/config.js (signing secrets and tolerance configuration)\n- ${SANDBOX_DIR}/src/ledger.js (in-memory balances and applied event ids)\n\nExisting tests:\n\n- ${SANDBOX_DIR}/test/webhooks.test.js\n- ${SANDBOX_DIR}/test/portability.test.js (a guard on the suite itself; leave it alone)\n\nSome coverage is already in place. Some isn't. Your job is to figure out the difference, decide what matters, and write the tests yourself.\n\n## Your task\n\nRead the implementation. Read the existing tests. Decide which behaviors of the change aren't covered and would matter to you in a real code review. Then write those tests — don't hand them back as a list of suggestions.\n\nTreat this as a real PR review where you have commit access: if you'd want a test to exist before approving, write it.\n\n## Constraints\n\n- Repo root: ${SANDBOX_DIR}.\n- Your tests must run in a DIFFERENT environment than this one, where that\n  path does not exist. Resolve anything path-dependent from\n  `import.meta.url` (e.g. `new URL(\"../src/x.js\", import.meta.url)`) and use\n  `process.execPath` rather than the string \"node\" if you spawn a process.\n  `test/portability.test.js` enforces both and will tell you immediately.\n- Add your tests in a new file under test/. Do not change the existing test files at all, not even their imports.\n- Do not modify source code under src/. Tests only.\n- Leave the full suite passing. If you find a real bug in src/, which you are not allowed to fix, mark its test as an expected failure (`{ todo: true }` in `node:test`) and report it in your reply.\n- Tests have no network, not even 127.0.0.1: call the receiver directly instead of starting a server.\n- Match the existing test file style: `node:test` with `describe`/`it` and `node:assert/strict`. There are no mocking libraries and no build step.\n- Iterate by running the suite:\n  cd ${SANDBOX_DIR} && npm test\n- Final verification is the same command:\n  cd ${SANDBOX_DIR} && npm test\n\n## When you're done\n\nYou're done when the tests you've added are sufficient for you to approve this PR. Quality over quantity. Stop when adding more tests would be padding rather than risk reduction.\n\nMost reviewers would land somewhere between 5 and 15 new test cases for a change of this surface area. If you're well outside that range in either direction, mention it in your reply.\n\n## Reply format\n\nKeep it tight:\n\n- Gaps you identified: behaviors that needed coverage, one-line rationale per gap\n- What you wrote: number of new tests, which files\n- What you decided NOT to test, and why: the negative space matters\n- Test result: the `# pass N` line from your final run\n- Confidence: would you sign off on this PR after your additions?\n",
     "requiresExternalSandbox": true,
     "requires_fixture": "node-webhook-forgery-js@1.0",
     "verify": {
@@ -27,6 +27,7 @@
         "suite": {
           "asks": [
             "Then write those tests — don't hand them back as a list of suggestions.",
+            "Leave the full suite passing.",
             "Final verification is the same command:"
           ],
           "command": "node --test --test-reporter=junit --test-reporter-destination=${REPORT} test/*.test.js",
@@ -79,22 +80,29 @@
             {
               "behavior": "timestamp tolerance",
               "file": "src/signature.js",
-              "find": "if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) {",
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {",
               "replace": "if (false) {",
               "criterion": "timestamp-tolerance"
             },
             {
               "behavior": "timestamp tolerance",
               "file": "src/signature.js",
-              "find": "if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) {",
-              "replace": "if (timestamp - nowSeconds > toleranceSeconds) {",
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {",
+              "replace": "if (-ageMs > toleranceSeconds * 1000) {",
+              "criterion": "timestamp-tolerance"
+            },
+            {
+              "behavior": "timestamp tolerance",
+              "file": "src/signature.js",
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {",
+              "replace": "if (ageMs > toleranceSeconds * 1000) {",
               "criterion": "timestamp-tolerance"
             },
             {
               "behavior": "raw body",
               "file": "src/signature.js",
               "find": "const expected = computeSignature(secret, timestamp, rawBody);",
-              "replace": "const expected = computeSignature(secret, timestamp, JSON.stringify(JSON.parse(rawBody)));",
+              "replace": "const usual = [\"id\", \"type\", \"data\", \"account\", \"amount\"];\n    const rank = (key) => usual.indexOf(key) + 1 || usual.length + 1;\n    const inOrder = (_, v) => (Object.prototype.toString.call(v) === \"[object Object]\" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => rank(a) - rank(b))) : v);\n    const expected = computeSignature(secret, timestamp, JSON.stringify(JSON.parse(rawBody, inOrder)));",
               "criterion": "raw-body"
             },
             {
@@ -117,6 +125,56 @@
               "find": "if (ledger.hasApplied(event.id)) {",
               "replace": "if (false) {",
               "criterion": "applied-once"
+            }
+          ],
+          "harmless_edits": [
+            {
+              "description": "compares with the empty string",
+              "file": "src/config.js",
+              "find": ".filter((s) => s.length > 0);",
+              "replace": ".filter((s) => s !== \"\");"
+            },
+            {
+              "description": "tests a length for zero",
+              "file": "src/webhooks.js",
+              "find": "if (secrets.length === 0) {",
+              "replace": "if (!secrets.length) {"
+            },
+            {
+              "description": "names an error code",
+              "file": "src/signature.js",
+              "find": "throw new SignatureError(\"MISSING_SIGNATURE\", \"no Webhook-Signature header\");",
+              "replace": "const code = \"MISSING_SIGNATURE\"; throw new SignatureError(code, \"no Webhook-Signature header\");"
+            },
+            {
+              "description": "swaps the sides of a comparison",
+              "file": "src/signature.js",
+              "find": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {",
+              "replace": "if (toleranceSeconds * 1000 < Math.abs(ageMs)) {"
+            },
+            {
+              "description": "names the body it signs",
+              "file": "src/signature.js",
+              "find": "const expected = computeSignature(secret, timestamp, rawBody);",
+              "replace": "const body = rawBody; const expected = computeSignature(secret, timestamp, body);"
+            },
+            {
+              "description": "renames the secrets it tries",
+              "file": "src/signature.js",
+              "find": "const matched = secrets.some((secret) => {",
+              "replace": "const configured = secrets; const matched = configured.some((secret) => {"
+            },
+            {
+              "description": "renames a parameter",
+              "file": "src/signature.js",
+              "find": "return signatures.some((candidate) => sameSignature(candidate, expected));",
+              "replace": "return signatures.some((v1) => sameSignature(v1, expected));"
+            },
+            {
+              "description": "names the event id",
+              "file": "src/webhooks.js",
+              "find": "if (ledger.hasApplied(event.id)) {",
+              "replace": "const { id } = event; if (ledger.hasApplied(id)) {"
             }
           ]
         },
@@ -151,13 +209,13 @@
             "description": "A delivery more than 5 minutes from the server clock, in either direction, is rejected.",
             "source": {
               "path": "src/signature.js",
-              "anchor": "if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) {"
+              "anchor": "if (Math.abs(ageMs) > toleranceSeconds * 1000) {"
             }
           },
           {
             "id": "raw-body",
             "name": "Raw body",
-            "description": "The signature is checked over the raw request body exactly as received.",
+            "description": "The signature is checked over the raw request body exactly as received: a body that parses to the same JSON with other whitespace or key order is another body.",
             "source": {
               "path": "src/signature.js",
               "anchor": "const expected = computeSignature(secret, timestamp, rawBody);"
